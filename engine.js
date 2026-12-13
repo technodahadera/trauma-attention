@@ -11,7 +11,7 @@ export const order=['A','B','C','D','E'];
 export const maxHearts=8;
 export const byId=i=>cases.find(c=>c.id===i);
 export function shuffled(items,rand=Math.random){const a=[...items];for(let i=a.length-1;i>0;i--){const j=Math.floor(rand()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;}
-export function deck(rand=Math.random){return shuffled(cases.map(c=>c.id),rand);}
+export function deck(rand=Math.random){return [...shuffled(cases.filter(c=>c.photo).map(c=>c.id),rand),...shuffled(cases.filter(c=>!c.photo).map(c=>c.id),rand)];}
 export function fresh(id){const c=byId(id);if(!c)throw Error('Unknown case');return {id,step:0,hearts:maxHearts,status:'active',events:[]};}
 export const current=s=>byId(s.id).cat?'X':order[s.step];
 export const options=c=>c.cat?['X',...order,'trap']:[...order,'trap'];
