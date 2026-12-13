@@ -1,6 +1,6 @@
 import {$,app,aside,uid,esc,get,put,readInvite,announcement,moveTop} from './common.js';
 import {RelayPeer} from './relay.js';
-import {byId,checks,deck,fresh,play,options,maxHearts,order} from './engine.js';
+import {byId,checks,deck,fresh,play,options,maxHearts,order,shuffled} from './engine.js';
 
 const invite=readInvite(), classroom=!!invite;
 const scope='trauma.student.'+(invite?.secret??'practice');
@@ -41,15 +41,13 @@ function start(reset=false){
  selection=shuffleOptions(save.state.id);phase='case';keep();record();render();moveTop();
 }
 function shuffleOptions(id){
- const opts=options(byId(id));const keep=opts.filter(x=>x!=='trap');
- // Keep the optical lure in a different position per run, without hiding the common ABCDE checks.
- keep.splice(id%keep.length,0,'trap');return keep;
+ let seed=id*8191+79;const random=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);return shuffled(options(byId(id)),random);
 }
 function saveReport(){const file=new Blob([JSON.stringify({kind:'trauma-attention-v1',reports:Object.values(save.history)})],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(file);a.download='trauma-team-report.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),12000);}
 function render(){
  status();
  if(phase==='welcome'){
-  app.innerHTML=`<section class="hero"><div class="stack"><span class="eyebrow">סימולציית חדר מיון · מקרים מדומים</span><h1>מה תבדקו<br>קודם?</h1><p>הדבר שהכי בולט לעין אינו תמיד הדבר הכי דחוף. יש לכם <b>8 לבבות תשומת לב</b> בכל מקרה. קראו את הרמז ובחרו מה לבדוק.</p><div class="row"><button class="go" id="start">מתחילים בחקר</button></div><small>${classroom?'הדיווח למורה אנונימי. אין צורך בשם או בכניסה לחשבון.':'בלי קישור סבב: זהו תרגול אישי, בלי דיווח למורה.'}</small></div><img class="art" src="assets/scene-1.svg" alt="איור של זירת תרגול בסקייטפארק"></section>
+  app.innerHTML=`<section class="hero"><div class="stack"><span class="eyebrow">סימולציית זירת פציעה · מקרים מדומים</span><h1>מה תבדקו<br>קודם?</h1><p>הדבר שהכי בולט לעין אינו תמיד הדבר הכי דחוף. יש לכם <b>8 לבבות תשומת לב</b> בכל מקרה. קראו את הרמז ובחרו מה לבדוק.</p><div class="row"><button class="go" id="start">מתחילים בחקר</button></div><small>${classroom?'הדיווח למורה אנונימי. אין צורך בשם או בכניסה לחשבון.':'בלי קישור סבב: זהו תרגול אישי, בלי דיווח למורה.'}</small></div><img class="art" src="assets/scene-1.svg" alt="איור של זירת תרגול בסקייטפארק"></section>
   <div class="box stack tight" style="margin-top:16px"><h3>לפני שמתחילים</h3><p>בודקים שהזירה בטוחה ומזעיקים עזרה. מזהים דימום חיצוני מסכן חיים לפני שממשיכים בסריקת A–E. המשחק עוסק בזיהוי ובתעדוף, לא בתרגול פעולות רפואיות.</p><p class="muted">שלב תקין: לב אחד. שלב שגוי: עד שני לבבות. אין שעון ואין תחרות בין צוותים.</p></div>`;
   $('#start').onclick=()=>{if(classroom&&Object.keys(save.pending).length>=30){announcement('<h2 id="modalTitle">הדיווחים עדיין שמורים</h2><p>נסו להתחבר למורה לפני פתיחת סבב נוסף.</p><button class="go" id="modalGo">חזרה</button>');return;}start(true);};return;
  }
@@ -58,7 +56,7 @@ function render(){
   app.innerHTML=`<section class="hero"><div class="stack"><span class="eyebrow">תחקיר צוות</span><h1>מה משך<br>את העין?</h1><p>עבדתם על ${save.done} מקרים. בחרו מקרה אחד והסבירו: מה ראינו מיד, מה בדקנו, ואיזה רמז שינה את העדיפות?</p>${sent}<div class="row"><button class="go" id="more">מקרה נוסף</button><button class="alt" id="home">חזרה לפתיחה</button><button class="subtle" id="downloadTeam">הורדת דוח צוות למורה</button></div></div><img class="art" src="assets/scene-8.svg" alt="איור של חצר בית ספר"></section>`;
   $('#downloadTeam').onclick=saveReport;$('#more').onclick=()=>{save.finished=false;start();};$('#home').onclick=()=>{save.finished=false;save.state=null;save.done=0;keep();phase='welcome';render();moveTop();};return;
  }
- const s=save.state,c=byId(s.id),img=`<figure class="caseVisual"><img class="scene" src="assets/scene-${c.id}.svg" alt="איור זירה מדומה: ${esc(c.place)}"><figcaption><span class="eyebrow">${esc(c.place)} · איור להמחשה</span><p>${esc(c.story)}</p><p class="hint"><b>רמז מהזירה:</b> ${esc(c.clue)}</p></figcaption></figure>`;
+ const s=save.state,c=byId(s.id),img=`<figure class="caseVisual"><img class="scene" src="assets/scene-${c.id}.svg" alt="איור זירה מדומה: ${esc(c.place)}"><figcaption><span class="eyebrow">${esc(c.place)} · איור להמחשה</span><p>${esc(c.story)}</p><p>${esc(c.clue)}</p></figcaption></figure>`;
  if(phase==='debrief'){
   const empty=s.status==='empty';
   app.innerHTML=`<div class="grid">${img}<section class="box stack"><span class="eyebrow">${empty?'אזלו הלבבות':'סיום הסריקה בתרחיש'}</span><h2>${empty?'עוצרים לתחקיר':'זיהיתם מה דחוף'}</h2><p>${esc(c.find)}</p><p class="hint"><b>שאלה לצוות:</b> ${esc(c.prompt)}</p><p class="muted">${s.events.length} החלטות · ${maxHearts-s.hearts} לבבות הושקעו · ${s.events.filter(e=>!e.ok).length} בחירות מוקדמות או מסיחות</p>${classroom?`<small id="netText">${esc(net())}</small>`:''}<div class="row"><button class="go" id="next">${save.done+1>=save.mode?'סיכום הפעילות':'מקרה אקראי נוסף'}</button>${empty?'<button class="alt" id="again">ניסיון חוזר באותו מקרה</button>':''}<button class="subtle" id="stop">סיימנו כרגע</button></div></section></div>`;
@@ -69,7 +67,7 @@ function render(){
   return;
  }
  const labels=selection.length?selection:shuffleOptions(c.id);
- const buttons=labels.map(a=>`<button class="option ${a==='trap'?'trap':''} ${s.events.some(e=>e.choice===a&&e.ok)?'done':''}" data-choice="${a}"><b class="letter" aria-hidden="true">${a==='trap'?'◎':a==='X'?'✚':a}</b>${esc(a==='trap'?c.trap:checks[a].action)}</button>`).join('');
+ const buttons=labels.map(a=>`<button class="option ${s.events.some(e=>e.choice===a&&e.ok)?'done':''}" data-choice="${a}"><b class="letter" aria-hidden="true">＋</b>${esc(a==='trap'?c.trap:checks[a].action)}</button>`).join('');
  app.innerHTML=`<div class="stack"><div class="row between"><span class="eyebrow">תרחיש ${save.done+1}</span><div class="row" aria-live="polite"><b>${s.hearts} מתוך ${maxHearts} לבבות</b><span class="hearts" aria-hidden="true">${Array.from({length:maxHearts},(_,i)=>i<s.hearts?'♥':'<span class="used">♡</span>').join('')}</span></div></div><h1 class="large">${esc(c.t)}</h1><div class="grid quiz">${img}<section class="box stack tight" aria-labelledby="choose"><h2 id="choose">מה תבדקו עכשיו?</h2><p class="muted">בחרו פעולה אחת. אחרי כל בחירה תקבלו ממצא או הסבר.</p><div class="progress" aria-label="בדיקות שבוצעו">${[...(c.cat?['X']:[]),...order].map(a=>`<span class="stage">${a==='X'?'דימום חמור':a}${s.events.some(e=>e.choice===a&&e.ok)?' ✓':''}</span>`).join('')}</div><div class="stack tight">${buttons}</div></section></div></div>`;
  for(const b of app.querySelectorAll('[data-choice]')) b.onclick=()=>act(b.dataset.choice);
 }
